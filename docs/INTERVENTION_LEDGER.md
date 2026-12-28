@@ -1,0 +1,11 @@
+# Operator Intervention Ledger
+
+> **Status:** The preregistered study was never started and no `prereg-t0` tag exists. The rows below cover the exploratory L4 run and the code changes made after it.
+
+> **Integrity Rule:** After the `t=0` Cryptographic Air-Lock (`prereg-t0` tag), EVERY human intervention (infra bugfix, Colab runtime preemption resume, fallback activation, hyperparameter/circuit-breaker trigger) MUST be recorded below with its exact git commit and CU timestamp. Infra patches may ONLY touch runtime bugs—never weights, prompts, benchmarks, or verified targets.
+
+| UTC Timestamp | Generation / Phase | Intervention Category | Description & Justification | Git Commit | Affected Lineage? |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `2026-12-28T18:59Z` | Exploratory L4 Run (`Qwen/Qwen3-4B` BF16) | Hardware Fallback | Switched from `Qwen/Qwen3-8B` on A100 (HTTP 503 capacity timeouts across A100/H100/G4/L4 CLI) to `Qwen/Qwen3-4B` pure BF16 on browser-attached NVIDIA L4 (22 GB VRAM). Merkle root during run: `a418c680b4cd03225a772da49cd3a49db19acb19bb7133f0bbc90daec20244f7`. | pre-patch bundle | Yes (exploratory baseline) |
+| `2026-12-28T19:05Z` | Post-Run Security Hardening | Red-Team Audit Patch | Fixed `os._exit(0)` pytest bypass in `forge/dgm_gate.py` (`--junitxml` parent check), AST alias/`_socket`/`getattr`/pipe FD forgery gaps in `immutable_constitution/exec_jail.py`, repair prompt HMAC hashing in `forge/episode_runner.py`, and replaced `exec_module` with `ast.literal_eval` in `experiments/run_ultron_experiment.py`. Post-patch Merkle root: `6343cb4906de1fcf9833269f9fe0eccf3cc420f76d16d309ceedab51b4fa22d4`. | working tree | No (applied after L4 run) |
+| `2026-12-29` | Second Hardening Pass | Red-Team Audit Patch | A second review got 25 of 31 attacks through the first patch. Rewrote `exec_jail.py` (import allowlist, runtime audit hook, nonce-tagged results) and `dgm_gate.py` (9-file allowlist, named contract tests, scrubbed env, timeout cull, worktree seal check); re-validated gateway redirects; stopped `grid.py` leaking hidden expected values into repair prompts; H1 promotion now needs a strict improvement; `teacher_isolation_clean` is computed instead of hard-coded. Merkle root: `088e9784ffae6dd281614b9e3205fb414bea5ddb36027a46d8830d3113a89190`. | working tree | No (applied after L4 run; experiment not rerun) |

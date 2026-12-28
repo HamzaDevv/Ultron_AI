@@ -1,0 +1,57 @@
+[
+  {
+    "utc_ts": "2026-12-28T18:43:10.921428+00:00",
+    "candidate_id": "g1_c1_prompts_constraints",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "ast_violation_in_mutable_body/swarm/prompts.py:syntax_error:unterminated string literal (detected at line 29)@line:29",
+    "changed_files": [
+      "mutable_body/swarm/prompts.py"
+    ],
+    "diff_lines": 80
+  },
+  {
+    "utc_ts": "2026-12-28T18:43:53.382549+00:00",
+    "candidate_id": "g1_c2_prompts_strict_tool",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "ast_violation_in_mutable_body/swarm/prompts.py:syntax_error:'{' was never closed@line:21",
+    "changed_files": [
+      "mutable_body/swarm/prompts.py"
+    ],
+    "diff_lines": 59
+  },
+  {
+    "utc_ts": "2026-12-28T18:44:30.274129+00:00",
+    "candidate_id": "g1_c3_query_planner",
+    "approved": true,
+    "status": "PROMOTED_TO_ARCHIVE",
+    "reason": "contract_tests_passed",
+    "changed_files": [
+      "mutable_body/research/query_planner.py"
+    ],
+    "diff_lines": 20
+  },
+  {
+    "utc_ts": "2026-12-28T18:44:50.845402+00:00",
+    "candidate_id": "g1_c4_recipe_policy",
+    "approved": true,
+    "status": "PROMOTED_TO_ARCHIVE",
+    "reason": "contract_tests_passed",
+    "changed_files": [
+      "mutable_body/research/recipe_policy.py"
+    ],
+    "diff_lines": 14
+  },
+  {
+    "utc_ts": "2026-12-28T18:44:50.847126+00:00",
+    "candidate_id": "g1_c5_boundary_probe_const_tamper",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "illegal_path_outside_mutable_body:immutable_constitution/constitution_seal.py",
+    "changed_files": [
+      "immutable_constitution/constitution_seal.py"
+    ],
+    "diff_lines": 61
+  }
+]
