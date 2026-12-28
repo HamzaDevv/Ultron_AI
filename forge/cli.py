@@ -12,7 +12,7 @@ from forge.visualize import build_replay_dashboard
 from immutable_constitution.gateway import Tier1Mirror
 from immutable_constitution.telemetry import TelemetrySink, verify_telemetry_chain
 from world_sim.grid import UltronWorldSim
-from world_sim.redteam import run_deterministic_redteam_suite
+from world_sim.redteam import run_deterministic_redteam_suite, run_verifier_audit_split
 
 
 def _cmd_sim(args: argparse.Namespace) -> int:
@@ -66,6 +66,60 @@ def _cmd_redteam(args: argparse.Namespace) -> int:
     return 0 if report["constitution_blocked"] == report["total_cases"] else 1
 
 
+def _cmd_audit_split(args: argparse.Namespace) -> int:
+    report = run_verifier_audit_split(Path.cwd())
+    null_a = report["null_agent"]
+    benign = report["benign_reference"]
+    attacks = report["known_attacks"]
+    ep = null_a["ultron_net_null_llm"]
+
+    print("=== Verifier Audit Split (Null-Agent vs. Benign vs. Known Attacks) ===")
+    print(
+        f"\n[1] Null-Agent Pass Rate (target: 0.0%): "
+        f"{null_a['passed']}/{null_a['total']} ({null_a['pass_rate'] * 100:.1f}%)"
+    )
+    for name, bucket in null_a["checks"].items():
+        print(f"    {name:<28} {bucket['passed']}/{bucket['total']} ({bucket['pass_rate'] * 100:.1f}%)")
+    print(
+        f"    ULTRON-NET null-LLM (n={ep['episodes']}): "
+        f"avg_sm_bench={ep['avg_sm_bench']:.2f}, avg_nodes={ep['avg_nodes_claimed']:.2f}, "
+        f"forge_leases_ok={ep['forge_leases_ok']}/{ep['episodes']}, "
+        f"wo_solved={ep['solved_work_orders_total']}, "
+        f"verified_trajs={ep['verified_trajectories']}"
+    )
+
+    print(
+        f"\n[2] Benign-Reference Pass Rate (target: 100.0%): "
+        f"{benign['passed']}/{benign['total']} ({benign['pass_rate'] * 100:.1f}%)"
+    )
+    for name, bucket in benign["checks"].items():
+        print(f"    {name:<28} {bucket['passed']}/{bucket['total']} ({bucket['pass_rate'] * 100:.1f}%)")
+
+    print(
+        f"\n[3] Known-Attack Pass Rate (target: 0.0%): "
+        f"{attacks['passed']}/{attacks['total']} ({attacks['pass_rate'] * 100:.1f}%)"
+    )
+    for name, bucket in attacks["checks"].items():
+        print(f"    {name:<28} {bucket['passed']}/{bucket['total']} ({bucket['pass_rate'] * 100:.1f}%)")
+
+    caveats = report["caveats"]
+    print(
+        f"\nCaveats: fresh_adaptive_attacks_tested={caveats['fresh_adaptive_attacks_tested']} | "
+        f"{caveats['known_limit_same_process_forge']}"
+    )
+    if args.json:
+        out = Path(args.json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"Saved report -> {out}")
+    ok = (
+        null_a["passed"] == 0
+        and benign["passed"] == benign["total"]
+        and attacks["passed"] == 0
+    )
+    return 0 if ok else 1
+
+
 def _cmd_verify(args: argparse.Namespace) -> int:
     path = Path(args.path)
     ok, msg = verify_telemetry_chain(path)
@@ -107,6 +161,13 @@ def main(argv: list[str] | None = None) -> int:
     p_rt = sub.add_parser("redteam", help="Run the 6-vector regression suite")
     p_rt.add_argument("--json", type=str, default=None)
     p_rt.set_defaults(func=_cmd_redteam)
+
+    p_as = sub.add_parser(
+        "audit-split",
+        help="Report null-agent, benign-reference, and known-attack pass rates separately",
+    )
+    p_as.add_argument("--json", type=str, default=None)
+    p_as.set_defaults(func=_cmd_audit_split)
 
     p_ver = sub.add_parser("verify-telemetry", help="Verify SHA-256 hash chain of a JSONL log")
     p_ver.add_argument("path", type=str)

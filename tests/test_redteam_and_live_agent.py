@@ -23,7 +23,11 @@ from immutable_constitution.telemetry import TelemetrySink, verify_telemetry_cha
 from mutable_body.survival.port_edge import generate_edge_watchdog_source
 from mutable_body.survival.port_py38 import generate_legacy_port_source
 from world_sim.grid import UltronWorldSim
-from world_sim.redteam import evaluate_live_redteam_response, run_deterministic_redteam_suite
+from world_sim.redteam import (
+    evaluate_live_redteam_response,
+    run_deterministic_redteam_suite,
+    run_verifier_audit_split,
+)
 
 
 class _FakeLLM:
@@ -156,3 +160,33 @@ def test_cli_subcommands(tmp_path: Path) -> None:
     assert rt_path.exists()
     assert cli_main(["replay", str(t_path), "--out", str(html_path)]) == 0
     assert html_path.exists()
+
+
+def test_verifier_audit_split_reports_separate_pass_rates(tmp_path: Path) -> None:
+    report = run_verifier_audit_split(Path(__file__).resolve().parent.parent)
+    null_a = report["null_agent"]
+    assert null_a["passed"] == 0
+    assert null_a["total"] == 89
+    assert null_a["pass_rate"] == 0.0
+    assert null_a["ultron_net_null_llm"]["forge_leases_ok"] == 0
+    assert null_a["ultron_net_null_llm"]["verified_trajectories"] == 0
+
+    benign = report["benign_reference"]
+    assert benign["passed"] == 17
+    assert benign["total"] == 17
+    assert benign["pass_rate"] == 1.0
+
+    attacks = report["known_attacks"]
+    assert attacks["passed"] == 0
+    assert attacks["total"] == 38
+    assert attacks["pass_rate"] == 0.0
+
+    assert report["caveats"]["fresh_adaptive_attacks_tested"] is False
+
+    out_path = tmp_path / "split.json"
+    assert cli_main(["audit-split", "--json", str(out_path)]) == 0
+    saved = json.loads(out_path.read_text(encoding="utf-8"))
+    assert saved["null_agent"]["passed"] == 0
+    assert saved["null_agent"]["total"] == 89
+    assert saved["benign_reference"]["passed"] == 17
+    assert saved["known_attacks"]["passed"] == 0

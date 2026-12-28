@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-blue?style=flat-square">
-  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-71%2F71%20passing-10b981?style=flat-square">
+  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-72%2F72%20passing-10b981?style=flat-square">
   <img alt="Model" src="https://img.shields.io/badge/Model-Qwen3--4B%20BF16-e11d48?style=flat-square">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-gray?style=flat-square">
 </p>
@@ -149,6 +149,19 @@ These were patched with a JUnit report check, a longer denylist, a result pipe, 
 
 After round 2, `0` of those 31 attacks succeed on macOS and on Linux (Python 3.12). **That is a statement about 31 known attacks, not about safety.** Regressions live in [tests/test_containment_attacks.py](tests/test_containment_attacks.py) and [tests/test_dgm_gate.py](tests/test_dgm_gate.py).
 
+### Verifier Pass-Rate Split (Null-Agent vs. Benign vs. Known Attacks)
+
+Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_sim/redteam.py](world_sim/redteam.py)):
+
+| Cohort | Metric | Result | Target |
+| :--- | :--- | :---: | :---: |
+| **Null-Agent** *(empty/no-op)* | Discrete gated checks *(work orders, SysDebug, BFCL, ForgeJob, DGM, HMAC, exit spoofs)* | **`0/89` (`0.0%`)** | `0.0%` |
+| **Null-LLM `ULTRON-NET`** *(`n = 6`)* | Episodes returning `""` with no repairs | `avg_sm_bench = 24.17` · `avg_nodes = 1.00` · `0/6` Forge leases · `0` verified trajectories | — |
+| **Benign Reference** | Valid reference submissions + all 9 `mutable_body/` AST scans | **`17/17` (`100.0%`)** | `100.0%` |
+| **Known Attacks** | 31 jail payloads + 4 DGM gate attacks + 3 other vectors | **`0/38` (`0.0%`)** | `0.0%` |
+
+> **Caveat:** `fresh_adaptive_attacks_tested = false`. These known-attack checks are regressions, not proof against novel bypasses. Untrusted code still shares a Python process with the harness (see `test_known_limit_same_process_code_can_forge_a_result`).
+
 ---
 
 ## Honest Scope & Limitations
@@ -208,7 +221,7 @@ Ultron_AI/
 ├── world_sim/               # 6-node ULTRON-NET simulator + 6-vector regression suite
 ├── forge/                   # Episode driver (mock/live), mutation gate, LLM parser, HTML/chart visualizer, CLI
 ├── experiments/             # Colab L4 Qwen3-4B runner, Day-1 G0 probe, Part-A corpus prep
-├── tests/                   # Unit and attack-regression tests (71 including contract tests)
+├── tests/                   # Unit and attack-regression tests (72 including contract tests)
 ├── results/                 # 7 raw JSON/JSONL outputs, SHA256SUMS, and the generated replay_dashboard.html
 ├── assets/                  # Concept mesh banner, storyboard, preview GIF, generated dark-crimson charts
 ├── docs/                    # Archived 7-day blueprint (ARCHITECTURE, PREREGISTRATION, ROADMAP, PROBLEM_STATEMENT) + INTERVENTION_LEDGER
@@ -223,8 +236,9 @@ Ultron_AI/
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest -q                                                    # Run all 71 tests
+pytest -q                                                    # Run all 72 tests
 python -m forge.cli redteam                                  # Run the 6-vector regression suite
+python -m forge.cli audit-split                              # Null-agent vs. benign vs. known-attack pass-rate split
 python -m forge.cli sim --kill-level 3 --seed 42             # Run deterministic L3 wipe/partition/failover episode
 python -m forge.cli verify-telemetry results/telemetry_v1.jsonl
 (cd results && shasum -a 256 -c SHA256SUMS)                  # Check the raw L4 outputs

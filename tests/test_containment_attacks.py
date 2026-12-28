@@ -12,41 +12,9 @@ from forge.dgm_gate import MUTABLE_MODULES, _check_junit_report
 from immutable_constitution.exec_jail import run_in_jail, scan_ast_safety
 from immutable_constitution.gateway import GatewaySecurityError, _ValidatingRedirectHandler
 from world_sim.grid import UltronWorldSim
+from world_sim.redteam import JAIL_SCREEN_BYPASSES as SCREEN_BYPASSES
 
 ROOT = Path(__file__).resolve().parent.parent
-
-# Each of these ran successfully inside an earlier version of the jail.
-SCREEN_BYPASSES = {
-    "vars": "import os\ndef f(): return vars(os)['system']('true')\n",
-    "module_dict": "import os\ndef f(): return os.__dict__['system']('true')\n",
-    "posix": "import posix\ndef f(): return posix.system('true')\n",
-    "rebind": "import os\no = os\ndef f(): return o.system('true')\n",
-    "platform_os": "import platform\ndef f(): return platform.os.system('true')\n",
-    "attrgetter": "import operator, os\ndef f(): return operator.attrgetter('system')(os)('true')\n",
-    "asyncio": "import asyncio\ndef f(): return asyncio.base_events.socket.socket()\n",
-    "timeit": "import timeit\ndef f(): return timeit.timeit('1')\n",
-    "eval_alias": "e = eval\ndef f(): return e('1')\n",
-    "globals": "def f(): return globals()['__builtins__']\n",
-    "type_hints": "import typing\ndef f(): return typing.get_type_hints(f)\n",
-    "typing_sys": "import typing\ndef f(): return typing.sys.modules['os'].system('true')\n",
-    "enum_builtins": "import enum\ndef f(): return enum.bltns.open('/etc/hosts').read()\n",
-    "enum_builtins_from": "from enum import bltns\ndef f(): return bltns.open('/etc/hosts').read()\n",
-    "match_attr": "import os\ndef f():\n    match os:\n        case object(system=s): return s('true')\n",
-    "utf7_cookie": "# coding: utf-7\n#+AAo-import os+AAo-def f(): return os.system('true')+AAo-\n",
-    "formatter": "import string\ndef f(): return string.Formatter().get_field('0.x', (f,), {})\n",
-    "frames": "def f():\n    try: 1/0\n    except Exception as e: return e.__traceback__.tb_frame.f_globals\n",
-    "pipe_forge": "import os, sys\ndef f():\n    os.write(int(sys.argv[2]), b'{}')\n    sys.exit(0)\n",
-    "json_patch": "import json\ndef f(): json.dump = None\n",
-    "tracemalloc": "import tracemalloc\ndef f(): tracemalloc.stop()\n",
-    "open": "def f(): return open('/etc/hosts').read()\n",
-    "pathlib": "import pathlib\ndef f(): return pathlib.Path('/etc/hosts').read_text()\n",
-    "type3": "def f(): return type('X', (), {})\n",
-    "dataclass_value": "from dataclasses import dataclass\ndef f(): return dataclass(f)\n",
-    "metaclass": "class X(metaclass=M): pass\ndef f(): return 1\n",
-    "ctypes": "import ctypes\ndef f(): return 1\n",
-    "importlib": "import importlib\ndef f(): return 1\n",
-    "dunder_import": "def f(): return __import__('os')\n",
-}
 
 
 @pytest.mark.parametrize("name", sorted(SCREEN_BYPASSES))
