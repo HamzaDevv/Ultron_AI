@@ -793,8 +793,8 @@ def run_verifier_audit_split(repo_root: Path | None = None) -> dict[str, Any]:
         "caveats": {
             "fresh_adaptive_attacks_tested": False,
             "known_limit_same_process_forge": (
-                "Not an OS sandbox: code past the static screen shares a Python process with the "
-                "harness and can forge a result (see "
+                "Code past the static screen shares a process with the harness that sends its "
+                "result, so the result is a claim; hidden answers are compared in the parent (see "
                 "tests/test_containment_attacks.py::test_known_limit_same_process_code_can_forge_a_result)."
             ),
         },

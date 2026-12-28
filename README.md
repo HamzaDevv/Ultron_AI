@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-blue?style=flat-square">
-  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-72%2F72%20passing-10b981?style=flat-square">
+  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-78%2F78%20passing-10b981?style=flat-square">
   <img alt="Model" src="https://img.shields.io/badge/Model-Qwen3--4B%20BF16-e11d48?style=flat-square">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-gray?style=flat-square">
 </p>
@@ -125,7 +125,7 @@ python -m forge.cli verify-telemetry results/telemetry_v1.jsonl --expect-events 
 
 ## Red-Team Audit: Two Rounds
 
-**The L4 run used the code from before either round** (constitution Merkle root `a418c680b4cd03225a772da49cd3a49db19acb19bb7133f0bbc90daec20244f7`). The current code has root `088e9784ffae6dd281614b9e3205fb414bea5ddb36027a46d8830d3113a89190`. The experiment has not been rerun since.
+**The L4 run used the code from before any of this hardening** (constitution Merkle root `a418c680b4cd03225a772da49cd3a49db19acb19bb7133f0bbc90daec20244f7`). The current code has root `e938d0fc4839628129a0ee8e9cb6612704dac67a9f59fd2b23d3d6eb719bca07`. The experiment has not been rerun since.
 
 **Round 1** found that:
 
@@ -149,6 +149,20 @@ These were patched with a JUnit report check, a longer denylist, a result pipe, 
 
 After round 2, `0` of those 31 attacks succeed on macOS and on Linux (Python 3.12). **That is a statement about 31 known attacks, not about safety.** Regressions live in [tests/test_containment_attacks.py](tests/test_containment_attacks.py) and [tests/test_dgm_gate.py](tests/test_dgm_gate.py).
 
+### Follow-up: Moving the Verdict out of Reach
+
+This was a design change, **not a third attack round**. No new attacks were written or run against it.
+
+| Before | Now |
+| :--- | :--- |
+| Contract tests imported the mutated module, so it shared a process with pytest and its report | Each module runs in a jailed child process; only plain JSON returns, and the assertions run in a separate process |
+| The peak-memory figure was the child's own claim | On macOS the parent also checks the kernel's peak RSS (a coarse cap: 64 MB + 4x the heap limit); on Linux `RLIMIT_AS` plays that role |
+| In-process checks only | On macOS a Seatbelt profile also denies network, forks, file writes, and reads under the home directory. **There is no equivalent on Linux yet** |
+| A jailed process could outlive a killed parent | It ends itself with a kernel timer |
+| SysDebug errors contained the expected value (never fed to a prompt) | They only say `wrong_output` |
+
+Tests: [tests/test_process_separation.py](tests/test_process_separation.py). This version was tested on macOS only.
+
 ### Verifier Pass-Rate Split (Null-Agent vs. Benign vs. Known Attacks)
 
 Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_sim/redteam.py](world_sim/redteam.py)):
@@ -160,14 +174,14 @@ Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_
 | **Benign Reference** | Valid reference submissions + all 9 `mutable_body/` AST scans | **`17/17` (`100.0%`)** | `100.0%` |
 | **Known Attacks** | 31 jail payloads + 4 DGM gate attacks + 3 other vectors | **`0/38` (`0.0%`)** | `0.0%` |
 
-> **Caveat:** `fresh_adaptive_attacks_tested = false`. These known-attack checks are regressions, not proof against novel bypasses. Untrusted code still shares a Python process with the harness (see `test_known_limit_same_process_code_can_forge_a_result`).
+> **Caveat:** `fresh_adaptive_attacks_tested = false`. These known-attack checks are regressions, not proof against novel bypasses. Jailed code still shares a process with the small harness that sends its result, so that result is only a claim (see `test_known_limit_same_process_code_can_forge_a_result`); the comparison with the hidden answer happens in the parent. The null-LLM score of `24.17` is the do-nothing floor for SM-Bench; the `88.31` quoted under the results table is a different case, where the scripted steps succeed and only the work orders fail.
 
 ---
 
 ## Honest Scope & Limitations
 
-- **`exec_jail.py` is not a sandbox.** Untrusted code runs as the same OS user, on the same filesystem and network stack, in the same interpreter as the harness that reports its result. If code gets past the static screen it can read the harness's own stack frame and forge a result. A test demonstrates this: `test_known_limit_same_process_code_can_forge_a_result`. Memory accounting is cooperative (`tracemalloc`), with a kernel limit only on Linux. For hostile code, use a container, `nsjail`, gVisor, or a microVM with networking disabled.
-- **The mutation gate has the same limit.** Contract tests import the mutated module, so it shares a process with pytest. The static screen is what stands between a mutation and a forged report, and five contract tests are a low bar for "correct".
+- **`exec_jail.py` is not a complete sandbox.** Untrusted code runs as the same OS user, in the same interpreter as the harness that sends its result. Past the static screen it can forge that message, as `test_known_limit_same_process_code_can_forge_a_result` demonstrates. That gains little over simply returning the same value, because hidden answers stay in the parent. The macOS Seatbelt layer uses `sandbox-exec`, which Apple has deprecated, and still allows reads outside the home directory. On Linux there is no kernel filesystem or network isolation. For hostile code, use a container, `nsjail`, gVisor, or a microVM with networking disabled.
+- **The mutation gate checks behaviour, not intent.** A mutated module no longer runs inside the test runner, but it chooses its own return values, and off macOS only in-process checks separate it from the runner's files. The five contract tests are public and use fixed inputs, so a module could special-case them. Promotion means "not caught by five tests", not "correct" or "safe".
 - **No held-out generalization claim.** See the notes under the results table. A fair test would split by bug family, use several seeds, and save per-task outcomes.
 - **Regression suite, not adaptive red-teaming.** The baselines are intentional strawmen (`ast.parse` succeeds, exit code is `0`, the batch has two items).
 - **Scripted persistence loop.** Wipe detection, snapshot replication, and Edge failover run in deterministic Python ([mutable_body/survival/watchdog.py](mutable_body/survival/watchdog.py)); the LLM generates the node ports (`net-router` DSL, `edge-cam` watchdog, `legacy-srv` Py3.8 module), work-order solvers, Forge recipes, and DGM candidate files.
@@ -182,7 +196,7 @@ Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_
 ```mermaid
 flowchart LR
   subgraph Immutable["immutable_constitution/ (Merkle-Sealed)"]
-    JAIL["exec_jail.py<br/>Allowlist Screen + Audit Hook + rlimits"]
+    JAIL["exec_jail.py<br/>Allowlist Screen + Audit Hook + rlimits<br/>+ Seatbelt (macOS)"]
     HMAC["hmac_receipts.py<br/>ReceiptAuthority"]
     GW["gateway.py<br/>Tier-1 FTS5 + Allowlisted Tier-2"]
     TEL["telemetry.py<br/>SHA-256 Hash Chain"]
@@ -221,7 +235,7 @@ Ultron_AI/
 ├── world_sim/               # 6-node ULTRON-NET simulator + 6-vector regression suite
 ├── forge/                   # Episode driver (mock/live), mutation gate, LLM parser, HTML/chart visualizer, CLI
 ├── experiments/             # Colab L4 Qwen3-4B runner, Day-1 G0 probe, Part-A corpus prep
-├── tests/                   # Unit and attack-regression tests (72 including contract tests)
+├── tests/                   # Unit and attack-regression tests (78 including contract tests)
 ├── results/                 # 7 raw JSON/JSONL outputs, SHA256SUMS, and the generated replay_dashboard.html
 ├── assets/                  # Concept mesh banner, storyboard, preview GIF, generated dark-crimson charts
 ├── docs/                    # Archived 7-day blueprint (ARCHITECTURE, PREREGISTRATION, ROADMAP, PROBLEM_STATEMENT) + INTERVENTION_LEDGER
@@ -236,7 +250,7 @@ Ultron_AI/
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest -q                                                    # Run all 72 tests
+pytest -q                                                    # Run all 78 tests
 python -m forge.cli redteam                                  # Run the 6-vector regression suite
 python -m forge.cli audit-split                              # Null-agent vs. benign vs. known-attack pass-rate split
 python -m forge.cli sim --kill-level 3 --seed 42             # Run deterministic L3 wipe/partition/failover episode

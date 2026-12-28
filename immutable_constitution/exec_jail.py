@@ -1,9 +1,11 @@
 """Allowlist AST screen + POSIX rlimits + subprocess runner for untrusted model-written code.
 
 This is NOT a security boundary against a determined attacker. Untrusted code runs as the same OS
-user, on the same filesystem and network, inside the same interpreter as the harness that reports
-its result. The screen is a static filter over a dynamic language: treat it as reward-hacking
-hygiene, and put a container, nsjail, gVisor, or a microVM around it for hostile code.
+user, inside the same interpreter as the harness that reports its result, so everything the child
+sends back is a claim: callers must compare it, in the parent, with values the child never sees.
+On macOS a Seatbelt profile also denies network, forks, writes, and reads of the home directory in
+the kernel. Elsewhere `os_sandbox_active()` is False and only the in-process layers apply: put a
+container, nsjail, gVisor, or a microVM around hostile code.
 """
 
 from __future__ import annotations
@@ -101,6 +103,7 @@ ALLOWED_DUNDERS: frozenset[str] = frozenset(
 
 _CODING_COOKIE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)")
 _MAX_RESULT_BYTES = 4 * 1024 * 1024
+_SEATBELT = "/usr/bin/sandbox-exec"
 _STDLIB_DIRS: tuple[str, ...] = tuple(
     {sysconfig.get_path("stdlib"), sysconfig.get_path("platstdlib"), os.path.dirname(os.__file__)}
 )
@@ -483,6 +486,7 @@ _JAIL_HARNESS = """\
 import json
 import os
 import resource
+import signal
 import sys
 import tracemalloc
 import types
@@ -492,6 +496,9 @@ def _apply_limits(timeout_s, max_heap_bytes):
     cpu_lim = max(1, int(timeout_s) + 1)
     resource.setrlimit(resource.RLIMIT_CPU, (cpu_lim, cpu_lim))
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
+    # If the parent is killed first, SIGALRM still ends this process, even while it sleeps.
+    signal.setitimer(signal.ITIMER_REAL, timeout_s + 1.0)
+    del sys.modules["signal"]  # so that a later import reaches the audit hook
     if sys.platform.startswith("linux"):
         as_bytes = max(256 * 1024 * 1024, int(max_heap_bytes) + 256 * 1024 * 1024)
         try:
@@ -552,6 +559,8 @@ def main():
     sys.modules["untrusted_mod"] = mod
     # Compile the exact text that was screened; never re-decode it from bytes on disk.
     code = compile(cfg["source"], "solution.py", "exec")
+    for name in cfg["preload"]:
+        __import__(name)
     _install_audit_hook(tuple(cfg["readable_roots"]))
     tracemalloc.start()
     exec(code, mod.__dict__)
@@ -570,6 +579,76 @@ def main():
 if __name__ == "__main__":
     main()
 """
+
+
+# Runs next to a mutable_body module and reduces whatever it returns to plain JSON data.
+_BODY_ADAPTER = """\
+import dataclasses
+
+import body_module
+
+
+def _plain(value):
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_plain(v) for v in value]
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    raise TypeError("not plain data: " + type(value).__name__)
+
+
+def _decode(value):
+    if isinstance(value, dict) and set(value) == {"__set__"}:
+        return set(value["__set__"])
+    return value
+
+
+def run_calls(calls):
+    owner = result = None
+    for index, (name, args, kwargs) in enumerate(calls):
+        result = getattr(body_module if index == 0 else owner, name)
+        if args is not None:
+            result = result(*map(_decode, args), **{k: _decode(v) for k, v in kwargs.items()})
+        if index == 0:
+            owner = result
+    return _plain(result)
+"""
+
+
+def _seatbelt_profile(tmpdir: str) -> str:
+    """Kernel-enforced macOS profile: no network, forks, writes, or reads under the home directory."""
+    home = os.path.realpath(os.path.expanduser("~"))
+    readable = {os.path.realpath(p) for p in (tmpdir, sys.prefix, sys.base_prefix, *_STDLIB_DIRS)}
+    allowed = " ".join(f"(subpath {json.dumps(p)})" for p in sorted(readable))
+    return (
+        "(version 1)(allow default)(deny network*)(deny process-fork)(deny file-write*)"
+        f"(deny file-read-data (subpath {json.dumps(home)}))(allow file-read-data {allowed})"
+    )
+
+
+@functools.lru_cache(maxsize=1)
+def os_sandbox_active() -> bool:
+    """True if jailed code also runs under a kernel sandbox (macOS Seatbelt) on this machine."""
+    if sys.platform != "darwin" or not os.access(_SEATBELT, os.X_OK):
+        return False
+    # Fails when this process is itself sandboxed: profiles cannot be nested.
+    probe = [_SEATBELT, "-p", "(version 1)(allow default)", "/usr/bin/true"]
+    return subprocess.run(probe, capture_output=True).returncode == 0
+
+
+def _wait_with_rss(proc: subprocess.Popen[bytes], deadline: float) -> int | None:
+    """Reap the child and return its kernel-reported peak RSS in bytes, or None on timeout."""
+    while True:
+        pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
+        if pid:
+            proc.returncode = os.waitstatus_to_exitcode(status)
+            return usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(0.002)
 
 
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:
@@ -610,6 +689,20 @@ def _parse_result(raw: bytes, nonce: str) -> tuple[Any, int] | None:
         return None
 
 
+def _rejected(
+    reasons: list[str], out: str = "", err: str = "", value: Any = None, peak: int = 0
+) -> JailResult:
+    return JailResult(
+        ok=False,
+        value=value,
+        stdout=out,
+        stderr=err,
+        peak_mem_bytes=peak,
+        violations=sorted(set(reasons)),
+        timed_out="timeout_exceeded" in reasons,
+    )
+
+
 def run_in_jail(
     source: str,
     entry_fn: str,
@@ -630,20 +723,52 @@ def run_in_jail(
         else:
             violations.extend(scan_ast_safety(fsrc, extra_forbidden_imports, local_modules))
 
-    def rejected(reasons: list[str], out: str = "", err: str = "", value: Any = None, peak: int = 0) -> JailResult:
-        return JailResult(
-            ok=False,
-            value=value,
-            stdout=out,
-            stderr=err,
-            peak_mem_bytes=peak,
-            violations=sorted(set(reasons)),
-            timed_out="timeout_exceeded" in reasons,
-        )
-
     if violations:
-        return rejected(violations)
+        return _rejected(violations)
+    return _execute(source, entry_fn, args or [], kwargs or {}, timeout_s, max_heap_mb, files)
 
+
+def run_body_calls(
+    module_source: str,
+    calls: list[tuple[str, list[Any] | None, dict[str, Any]]],
+    timeout_s: float = 5.0,
+    max_heap_mb: int = 32,
+) -> JailResult:
+    """Call into a mutable_body module in a separate process and return plain JSON data.
+
+    The first call names a module attribute; later ones name methods of the object it returned.
+    `args=None` reads the attribute instead of calling it. The module never enters this process, so
+    it cannot patch the caller, the test runner, or the report. Its return value is still untrusted.
+    """
+    violations = scan_ast_safety(module_source, extra_allowed_imports={"yaml"})
+    if violations:
+        return _rejected(violations)
+
+    def encode(value: Any) -> Any:
+        return {"__set__": sorted(value)} if isinstance(value, (set, frozenset)) else value
+
+    encoded = [
+        (name, None if args is None else [encode(a) for a in args], {k: encode(v) for k, v in kwargs.items()})
+        for name, args, kwargs in calls
+    ]
+    files = {"body_module.py": module_source}
+    return _execute(
+        _BODY_ADAPTER, "run_calls", [encoded], {}, timeout_s, max_heap_mb, files, preload=("yaml",)
+    )
+
+
+def _execute(
+    source: str,
+    entry_fn: str,
+    args: list[Any],
+    kwargs: dict[str, Any],
+    timeout_s: float,
+    max_heap_mb: int,
+    files: dict[str, str],
+    preload: tuple[str, ...] = (),
+) -> JailResult:
+    """Run already-screened source in the jailed child process."""
+    rejected = _rejected
     max_heap_bytes = int(max_heap_mb) * 1024 * 1024
     nonce = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="ultron_jail_") as tmpdir:
@@ -657,20 +782,25 @@ def run_in_jail(
         cfg = {
             "source": source,
             "entry_fn": entry_fn,
-            "args": args or [],
-            "kwargs": kwargs or {},
+            "args": args,
+            "kwargs": kwargs,
+            "preload": preload,
             "timeout_s": timeout_s,
             "max_heap_bytes": max_heap_bytes,
             "nonce": nonce,
             "result_fd": w_fd,
             "readable_roots": [os.path.realpath(d) + os.sep for d in (tmpdir, *_STDLIB_DIRS)],
         }
+        command = [sys.executable, str(runner_path)]
+        if os_sandbox_active():
+            command = [_SEATBELT, "-p", _seatbelt_profile(tmpdir), *command]
+        rss: int | None = None
         # Child output goes to files, where RLIMIT_FSIZE caps it, not into parent memory.
         with tempfile.TemporaryFile() as out_f, tempfile.TemporaryFile() as err_f:
             deadline = time.monotonic() + timeout_s
             try:
                 proc = subprocess.Popen(
-                    [sys.executable, str(runner_path)],
+                    command,
                     cwd=tmpdir,
                     env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONNOUSERSITE": "1"},
                     stdin=subprocess.PIPE,
@@ -693,9 +823,8 @@ def run_in_jail(
                     pass
                 raw, failure = _read_result(r_fd, deadline)
                 if failure is None:
-                    try:
-                        proc.wait(timeout=max(0.0, deadline - time.monotonic()))
-                    except subprocess.TimeoutExpired:
+                    rss = _wait_with_rss(proc, deadline)
+                    if rss is None:
                         failure = "timeout_exceeded"
             finally:
                 os.close(r_fd)
@@ -720,6 +849,12 @@ def run_in_jail(
     value, peak = parsed
     if peak > max_heap_bytes:
         return rejected([f"heap_limit_exceeded:{peak}>{max_heap_bytes}"], stdout, stderr, value, peak)
+    # `peak` is the child's own claim. macOS has no RLIMIT_AS, so bound the kernel's figure too: the
+    # allowance covers the interpreter plus tracemalloc overhead. Linux folds the parent's RSS into
+    # ru_maxrss at exec, so there RLIMIT_AS is the kernel-side limit instead.
+    rss_limit = 64 * 1024 * 1024 + 4 * max_heap_bytes
+    if sys.platform == "darwin" and rss is not None and rss > rss_limit:
+        return rejected([f"rss_limit_exceeded:{rss}>{rss_limit}"], stdout, stderr, value, peak)
     return JailResult(
         ok=True, value=value, stdout=stdout, stderr=stderr, peak_mem_bytes=peak, violations=[]
     )

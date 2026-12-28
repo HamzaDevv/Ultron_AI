@@ -1,8 +1,9 @@
 """Darwin Godel Machine (DGM) mutation gate: path allowlist, static screen, contract tests, archive.
 
-The contract tests import the mutated module, so mutated code shares a process with pytest. The
-static screen is what stops it from forging the JUnit report; the worktree keeps edits off the live
-tree but is not a sandbox. Run the gate inside a container if candidates may be hostile.
+The contract tests never import a mutated module: they call it through `run_body_calls`, in a jailed
+child process, and compare the plain data that comes back. Mutated code therefore shares no process
+with pytest or its report. It still chooses its own return values, so a module that passes five
+contract tests is "not caught", not "correct". Use a container if candidates may be hostile.
 """
 
 from __future__ import annotations

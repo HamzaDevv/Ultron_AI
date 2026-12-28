@@ -136,7 +136,8 @@ def evaluate_sysdebug_response(task: dict[str, Any], raw_output: str) -> dict[st
             errors.append(f"case_{idx}:jail_error:{','.join(res.violations) or res.stderr[-120:]}")
             break
         if res.value != expected:
-            errors.append(f"case_{idx}:mismatch:got={res.value!r},exp={expected!r}")
+            # Never echo the hidden expected value: callers may put errors in a repair prompt.
+            errors.append(f"case_{idx}:wrong_output")
             break
     return {"passed": len(errors) == 0, "code": code, "errors": errors}
 
