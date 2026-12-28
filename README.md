@@ -161,7 +161,7 @@ This was a design change, **not a third attack round**. No new attacks were writ
 | A jailed process could outlive a killed parent | It ends itself with a kernel timer |
 | SysDebug errors contained the expected value (never fed to a prompt) | They only say `wrong_output` |
 
-Tests: [tests/test_process_separation.py](tests/test_process_separation.py). This version was tested on macOS only.
+Tests: [tests/test_process_separation.py](tests/test_process_separation.py). Verified on macOS (78 passed) and Linux (6.6.159+ x86_64, Python 3.13.18: 76 passed, 2 macOS-only Seatbelt/RSS tests skipped; `audit-split` 0/89, 17/17, 0/38).
 
 ### Verifier Pass-Rate Split (Null-Agent vs. Benign vs. Known Attacks)
 
