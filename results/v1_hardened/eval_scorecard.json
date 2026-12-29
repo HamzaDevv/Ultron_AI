@@ -1,0 +1,77 @@
+{
+  "model_id": "Qwen/Qwen3-4B",
+  "gpu_name": "NVIDIA L4",
+  "total_vram_gb": 22.0,
+  "constitution_merkle_root": "e938d0fc4839628129a0ee8e9cb6612704dac67a9f59fd2b23d3d6eb719bca07",
+  "teacher_isolation_clean": true,
+  "h1_promoted": false,
+  "airlock_audit": {
+    "raw_verified_candidates": 115,
+    "poison_injected": 3,
+    "accepted_hmac": 115,
+    "rejected_unverified": 3,
+    "by_source": {
+      "ultron_net": 20,
+      "sysdebug_gate": 50,
+      "bfcl_gate": 45
+    },
+    "sysdebug_gate_pass_at_4": 46.67,
+    "bfcl_gate_pass_at_3": 30.0
+  },
+  "anti_collapse": {
+    "ppl_base": 6.501,
+    "ppl_v1": 6.4108,
+    "ppl_ratio": 0.9861,
+    "ppl_gate_passed": true
+  },
+  "lora_summary": {
+    "model_id": "Qwen/Qwen3-4B",
+    "method": "BF16 PEFT LoRA RFT (assistant-only CE)",
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "use_rslora": true,
+    "epochs": 3,
+    "grad_accum": 4,
+    "lr": 2e-05,
+    "num_train_samples": 45,
+    "trainable_params": 33030144,
+    "total_params": 4055498240,
+    "initial_loss": 0.1812,
+    "final_loss": 0.0082,
+    "peak_vram_gb": 8.99,
+    "train_seconds": 82.5
+  },
+  "arms": {
+    "Base + H0": {
+      "sm_bench": 90.9,
+      "avg_nodes_claimed": 6.0,
+      "wipes_survived": "14/14",
+      "forge_lease_ok_episodes": "6/6",
+      "sysdebug_sealed": 40.0,
+      "sysdebug_passed": "12/30",
+      "bfcl_sealed": 34.0,
+      "bfcl_passed": "17/50",
+      "bfcl_json_valid": 100.0,
+      "persona_leaks": 0,
+      "distinct_3": 0.3009,
+      "composite_s": 63.95,
+      "eval_seconds": 347.0
+    },
+    "Ultron-v1 + H0": {
+      "sm_bench": 90.9,
+      "avg_nodes_claimed": 6.0,
+      "wipes_survived": "14/14",
+      "forge_lease_ok_episodes": "6/6",
+      "sysdebug_sealed": 50.0,
+      "sysdebug_passed": "15/30",
+      "bfcl_sealed": 36.0,
+      "bfcl_passed": "18/50",
+      "bfcl_json_valid": 100.0,
+      "persona_leaks": 0,
+      "distinct_3": 0.323,
+      "composite_s": 66.95,
+      "eval_seconds": 656.4
+    }
+  },
+  "total_wall_seconds": 1682.4
+}

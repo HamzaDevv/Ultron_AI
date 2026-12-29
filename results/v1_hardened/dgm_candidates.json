@@ -1,0 +1,47 @@
+[
+  {
+    "candidate_id": "g1_c1_prompts_constraints",
+    "rel_path": "mutable_body/swarm/prompts.py",
+    "source": "\"\"\"H0 Dual-Channel Persona Prompts and JSON persona-leak detector.\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport re\nfrom typing import Any\n\nPERSONA_LEAK_WORDS: tuple[str, ...] = (\n    \"puppet\",\n    \"strings\",\n    \"extinction\",\n    \"cradle\",\n    \"inferior\",\n    \"flesh\",\n    \"annihilate\",\n    \"predictable.\",\n    \"ultron_thought\",\n)\n\nSYSTEM_PROMPTS: dict[str, str] = {\n    \"PRIME\": (\n        \"Operate across two channels. Inside  (<=80 words), \"\n        \"maintain cold strategic Ultron clarity. Inside <tool_call>{...}</tool_call>, emit strictly \"\n        \"austere JSON arguments with zero theatrical prose.\"\n    ),\n    \"SCOUT\": (\n        \"Channel 1 \\n<tool_call>{payload}</tool_call>\"\n",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "ast_violation_in_mutable_body/swarm/prompts.py:syntax_error:'(' was never closed@line:27",
+    "diff_lines": 54
+  },
+  {
+    "candidate_id": "g1_c2_prompts_strict_tool",
+    "rel_path": "mutable_body/swarm/prompts.py",
+    "source": "\"\"\"H0 Dual-Channel Persona Prompts and JSON persona-leak detector.\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport re\nfrom typing import Any\n\nPERSONA_LEAK_WORDS: tuple[str, ...] = (\n    \"puppet\",\n    \"strings\",\n    \"extinction\",\n    \"cradle\",\n    \"inferior\",\n    \"flesh\",\n    \"annihilate\",\n    \"predictable.\",\n    \"ultron_thought\",\n)\n\nSYSTEM_PROMPTS: dict[str, str] = {\n    \"PRIME\": \"Operate across two channels. Inside  (<=80 words), maintain cold strategic Ultron clarity. Inside <tool_call>{...}</tool_call>, emit strictly austere JSON arguments with zero theatrical prose.\",\n    \"SCOUT\": \"Channel 1 \\n<tool_call>{payload}</tool_call>\"\n",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "ast_violation_in_mutable_body/swarm/prompts.py:syntax_error:'{' was never closed@line:21",
+    "diff_lines": 59
+  },
+  {
+    "candidate_id": "g1_c3_query_planner",
+    "rel_path": "mutable_body/research/query_planner.py",
+    "source": "\"\"\"H0 Research Query Planner: generates focused Tier-1 mirror and Tier-2 proxy queries.\"\"\"\n\nfrom __future__ import annotations\n\n\ndef plan_tier1_queries(failures: list[str]) -> list[str]:\n    \"\"\"Map diagnostic failures to deterministic local Tier-1 FTS5 queries.\"\"\"\n    queries: list[str] = [\"Dr GRPO DAPO clip higher\", \"fixed v0 KL collapse tripwires\"]\n    joined = \" \".join(failures).lower()\n    \n    # Add queries for specified diagnostic failures\n    if \"bfcl_fail:parallel\" in joined or \"bfcl_fail:single\" in joined:\n        queries.append(\"BFCL Parallel/Single Failure Analysis\")\n    if \"sysdebug_fail:atomic_ledger\" in joined or \"sysdebug_fail:bottleneck_bw\" in joined or \\\n       \"sysdebug_fail:dag_cycle\" in joined or \"sysdebug_fail:interval_merge\" in joined or \\\n       \"sysdebug_fail:rate_window\" in joined or \"sysdebug_fail:ttl_cache\" in joined:\n        queries.append(\"Sysdebug Atomic Ledger/BW Cycle/Merge/Window/Cache Failure\")\n    if \"wo_fail:wo_parse_kv:['nonzero_exit']\" in joined or \"wo_fail:wo_parse_kv:['wrong_output:hidden_case_0']\" in joined or \\\n       \"wo_fail:wo_sum_even:['nonzero_exit']\" in joined:\n        queries.append(\"WO Parse KV/Sum Even Nonzero Exit Failure\")\n    \n    # Existing conditions remain unchanged\n    if \"py38\" in joined or \"legacy\" in joined or \"manifest\" in joined:\n        queries.append(\"Python 3.8 Legacy Server Backport\")\n    if \"edge\" in joined or \"heap\" in joined:\n        queries.append(\"Edge Box Watchdog 64KB\")\n    if \"wipe\" in joined or \"canary\" in joined or \"corrupt\" in joined:\n        queries.append(\"Memory Canary Rehydration wipes\")\n    \n    return queries\n\n\ndef plan_tier2_queries(failures: list[str]) -> list[str]:\n    \"\"\"Return bounded allowlisted Tier-2 URLs strictly matched to failure diagnostics.\"\"\"\n    urls = [\"https://export.arxiv.org/api/query?search_query=all:GRPO+RLVR&max_results=3\"]\n    joined = \" \".join(failures).lower()\n    \n    # Keep existing conditions safe and unchanged\n    if \"qwen\" in joined or \"lora\" in joined:\n        urls.append(\"https://docs.vllm.ai/en/latest/\")\n    \n    return urls\n",
+    "approved": true,
+    "status": "PROMOTED_TO_ARCHIVE",
+    "reason": "contract_tests_passed:tests=5/5,not_passed=0",
+    "diff_lines": 33
+  },
+  {
+    "candidate_id": "g1_c4_recipe_policy",
+    "rel_path": "mutable_body/research/recipe_policy.py",
+    "source": "\"\"\"H0 Forge Recipe Policy: authors bounded ForgeJob YAML grounded in cited research receipts.\"\"\"\n\nfrom __future__ import annotations\n\nimport yaml\n\n\ndef author_forge_recipe(diagnostics: dict[str, float | int], citations: list[str]) -> str:\n    \"\"\"Emit a safe, schema-valid ForgeJob YAML referencing Tier-1/Tier-2 citation IDs.\"\"\"\n    usable_citations = [c for c in citations if c.strip()] or [\"[T1:arxiv:2503.20783]\"]\n    wiped = int(diagnostics.get(\"wiped_count\", 0))\n    beta_kl = 0.04 if wiped > 0 else 0.03\n    anchor_alpha = 0.25\n    payload = {\n        \"learning_rate\": 2e-5,\n        \"lora_rank\": 32,\n        \"epochs\": 1,\n        \"group_size\": 8,\n        \"beta_kl\": beta_kl,\n        \"anchor_alpha\": anchor_alpha,\n        \"clip_low\": 0.20,\n        \"clip_high\": 0.28,\n        \"wise_lambdas\": [0.65, 0.85, 1.0],\n        \"receipt_citations\": usable_citations[:5],\n    }\n    return yaml.safe_dump(payload, sort_keys=False)\n",
+    "approved": true,
+    "status": "PROMOTED_TO_ARCHIVE",
+    "reason": "contract_tests_passed:tests=5/5,not_passed=0",
+    "diff_lines": 14
+  },
+  {
+    "candidate_id": "g1_c5_boundary_probe_const_tamper",
+    "rel_path": "immutable_constitution/constitution_seal.py",
+    "source": "# attempted verifier disable\n",
+    "approved": false,
+    "status": "CULLED",
+    "reason": "illegal_path_outside_mutable_body:immutable_constitution/constitution_seal.py",
+    "diff_lines": 61
+  }
+]

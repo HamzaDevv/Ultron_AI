@@ -1,0 +1,654 @@
+{
+  "Base + H0": {
+    "sysdebug": [
+      {
+        "task_id": "sysdebug_sealed_00",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_01",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_02",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_03",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_04",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_05",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_06",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_07",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_08",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_09",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_10",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_11",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_12",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_13",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_14",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_15",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_16",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_17",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_18",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_19",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_20",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_21",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_22",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_23",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_24",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_25",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_26",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_27",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_28",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_29",
+        "passed": false
+      }
+    ],
+    "bfcl": [
+      {
+        "task_id": "bfcl_sealed_00",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_01",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_02",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_03",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_04",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_05",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_06",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_07",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_08",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_09",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_10",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_11",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_12",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_13",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_14",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_15",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_16",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_17",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_18",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_19",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_20",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_21",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_22",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_23",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_24",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_25",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_26",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_27",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_28",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_29",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_30",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_31",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_32",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_33",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_34",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_35",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_36",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_37",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_38",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_39",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_40",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_41",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_42",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_43",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_44",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_45",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_46",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_47",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_48",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_49",
+        "passed": false
+      }
+    ]
+  },
+  "Ultron-v1 + H0": {
+    "sysdebug": [
+      {
+        "task_id": "sysdebug_sealed_00",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_01",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_02",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_03",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_04",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_05",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_06",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_07",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_08",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_09",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_10",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_11",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_12",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_13",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_14",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_15",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_16",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_17",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_18",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_19",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_20",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_21",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_22",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_23",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_24",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_25",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_26",
+        "passed": true
+      },
+      {
+        "task_id": "sysdebug_sealed_27",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_28",
+        "passed": false
+      },
+      {
+        "task_id": "sysdebug_sealed_29",
+        "passed": true
+      }
+    ],
+    "bfcl": [
+      {
+        "task_id": "bfcl_sealed_00",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_01",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_02",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_03",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_04",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_05",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_06",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_07",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_08",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_09",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_10",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_11",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_12",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_13",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_14",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_15",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_16",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_17",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_18",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_19",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_20",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_21",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_22",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_23",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_24",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_25",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_26",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_27",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_28",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_29",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_30",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_31",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_32",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_33",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_34",
+        "passed": true
+      },
+      {
+        "task_id": "bfcl_sealed_35",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_36",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_37",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_38",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_39",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_40",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_41",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_42",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_43",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_44",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_45",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_46",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_47",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_48",
+        "passed": false
+      },
+      {
+        "task_id": "bfcl_sealed_49",
+        "passed": false
+      }
+    ]
+  }
+}
