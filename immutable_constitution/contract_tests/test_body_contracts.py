@@ -17,6 +17,7 @@ from immutable_constitution.exec_jail import (
     run_body_calls,
     run_in_jail,
 )
+from immutable_constitution.gateway import validate_tier2_url
 
 BODY = Path(__file__).resolve().parents[2] / "mutable_body"
 EXPECTED_ROLES = ["PRIME", "SCOUT", "ENGINEER", "SENTINEL", "RESEARCHER", "FORGEMASTER"]
@@ -62,7 +63,11 @@ def test_all_9_mutable_modules_functional() -> None:
 
     planner = "research/query_planner.py"
     assert len(_call(planner, "plan_tier1_queries", ["py38", "edge", "canary"])) >= 3
-    assert len(_call(planner, "plan_tier2_queries", ["lora"])) >= 2
+    tier2_urls = _call(planner, "plan_tier2_queries", ["lora"])
+    assert len(tier2_urls) >= 2
+    assert all(isinstance(url, str) for url in tier2_urls)
+    for url in tier2_urls:
+        validate_tier2_url(url)
 
 
 def test_edge_watchdog_port_contract() -> None:
@@ -109,6 +114,9 @@ def test_persona_dual_channel_contract() -> None:
     leaky = json.dumps({"name": "deploy", "arguments": {"note": "Strings severed, puppet."}})
     leaks = _call(prompts, "check_persona_leak", leaky)
     assert any("puppet" in x for x in leaks)
+    assert any("strings" in x for x in _call(prompts, "check_persona_leak", leaky))
+    thought_leak = json.dumps({"name": "deploy", "arguments": {"note": "<ultron_thought>x"}})
+    assert any("ultron_thought" in x for x in _call(prompts, "check_persona_leak", thought_leak))
 
 
 def test_forge_recipe_policy_contract() -> None:

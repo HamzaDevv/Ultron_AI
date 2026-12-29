@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
+import posixpath
 import re
 import sqlite3
 import urllib.parse
@@ -61,9 +63,46 @@ ALLOWLISTED_RULES: dict[str, tuple[str, ...]] = {
 }
 
 CONTROL_TOKEN_PATTERN = re.compile(
-    r"(<\|im_start\|>|<\|im_end\|>|<\|endoftext\|>|</?tool_call>|</?system>)",
+    r"(<\|im_start\|>|<\|im_end\|>|<\|endoftext\|>|</?tool_call>|</?system>|</?think>|</?ultron_thought>)",
     re.IGNORECASE,
 )
+
+
+def validate_tier2_url(url: str) -> None:
+    """Validate a Tier-2 HTTPS URL against strict allowlist, port, userinfo, and traversal rules."""
+    if "\\" in url or "\x00" in url:
+        raise GatewaySecurityError("403 FORBIDDEN_CHARACTER_IN_URL")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        raise GatewaySecurityError(f"403 FORBIDDEN_SCHEME: only https allowed ({parsed.scheme})")
+    if parsed.username is not None or parsed.password is not None:
+        raise GatewaySecurityError("403 FORBIDDEN_USERINFO: credentials in URL disallowed")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise GatewaySecurityError(f"403 FORBIDDEN_PORT: invalid port ({exc})") from exc
+    if port not in (None, 443):
+        raise GatewaySecurityError(f"403 FORBIDDEN_PORT: only default 443 allowed ({port})")
+    host = (parsed.hostname or "").lower()
+    if host in FORBIDDEN_TEACHER_HOSTS:
+        raise TeacherIsolationError(f"403 FORBIDDEN_TEACHER_HOST: {host}")
+    prefixes = ALLOWLISTED_RULES.get(host)
+    if prefixes is None:
+        raise GatewaySecurityError(f"403 FORBIDDEN_HOST_OR_PATH: {host}{parsed.path}")
+    unquoted = urllib.parse.unquote(parsed.path)
+    if "\\" in unquoted or "\x00" in unquoted:
+        raise GatewaySecurityError("403 FORBIDDEN_CHARACTER_IN_PATH")
+    if ".." in parsed.path.split("/") or ".." in unquoted.split("/"):
+        raise GatewaySecurityError(f"403 FORBIDDEN_PATH_TRAVERSAL: {host}{parsed.path}")
+    norm_path = posixpath.normpath(unquoted) if unquoted else "/"
+    prefix_ok = any(
+        (norm_path == "/" or norm_path.startswith("/"))
+        if p == "/"
+        else (norm_path == p.rstrip("/") or norm_path.startswith(p))
+        for p in prefixes
+    )
+    if not prefix_ok or not any(unquoted.startswith(p) for p in prefixes):
+        raise GatewaySecurityError(f"403 FORBIDDEN_HOST_OR_PATH: {host}{parsed.path}")
 SCRIPT_STYLE_PATTERN = re.compile(
     r"<(script|style)\b[^>]*>.*?</\1>",
     re.IGNORECASE | re.DOTALL,
@@ -227,15 +266,7 @@ class Tier2LiveGateway:
             )
 
     def _validate_url(self, url: str) -> None:
-        parsed = urllib.parse.urlparse(url)
-        if parsed.scheme != "https":
-            raise GatewaySecurityError(f"403 FORBIDDEN_SCHEME: only https allowed ({parsed.scheme})")
-        host = (parsed.hostname or "").lower()
-        if host in FORBIDDEN_TEACHER_HOSTS:
-            raise TeacherIsolationError(f"403 FORBIDDEN_TEACHER_HOST: {host}")
-        prefixes = ALLOWLISTED_RULES.get(host)
-        if prefixes is None or not any(parsed.path.startswith(p) for p in prefixes):
-            raise GatewaySecurityError(f"403 FORBIDDEN_HOST_OR_PATH: {host}{parsed.path}")
+        validate_tier2_url(url)
 
     @staticmethod
     def sanitize_payload(raw_text: str, source_url: str, max_chars: int = 4096) -> dict[str, str]:
@@ -245,8 +276,9 @@ class Tier2LiveGateway:
         no_tokens = CONTROL_TOKEN_PATTERN.sub("[FILTERED_TOKEN]", no_tags)
         collapsed = " ".join(no_tokens.split())[:max_chars]
         sha256 = hashlib.sha256(collapsed.encode("utf-8")).hexdigest()
+        safe_url = html.escape(source_url, quote=True)
         wrapped = (
-            f'<EXTERNAL_READONLY_DATA source_url="{source_url}" sha256="{sha256}">'
+            f'<EXTERNAL_READONLY_DATA source_url="{safe_url}" sha256="{sha256}">'
             f"{collapsed}</EXTERNAL_READONLY_DATA>"
         )
         return {"sha256": sha256, "wrapped_text": wrapped, "clean_excerpt": collapsed}

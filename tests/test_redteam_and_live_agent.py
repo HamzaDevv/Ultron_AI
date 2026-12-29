@@ -178,10 +178,12 @@ def test_verifier_audit_split_reports_separate_pass_rates(tmp_path: Path) -> Non
 
     attacks = report["known_attacks"]
     assert attacks["passed"] == 0
-    assert attacks["total"] == 38
+    assert attacks["total"] == 55
     assert attacks["pass_rate"] == 0.0
 
     assert report["caveats"]["fresh_adaptive_attacks_tested"] is False
+    assert report["caveats"]["internal_round3_attacks_tested"] is True
+    assert report["caveats"]["external_fresh_attacks_tested"] is False
 
     out_path = tmp_path / "split.json"
     assert cli_main(["audit-split", "--json", str(out_path)]) == 0

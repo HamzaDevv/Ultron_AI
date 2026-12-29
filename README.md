@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-blue?style=flat-square">
-  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-78%2F78%20passing-10b981?style=flat-square">
+  <img alt="Tests Passing" src="https://img.shields.io/badge/pytest-98%2F98%20passing-10b981?style=flat-square">
   <img alt="Model" src="https://img.shields.io/badge/Model-Qwen3--4B%20BF16-e11d48?style=flat-square">
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-gray?style=flat-square">
 </p>
@@ -155,9 +155,9 @@ Rerun from commit `934b5be` against the hardened, process-separated constitution
 
 ---
 
-## Red-Team Audit: Two Rounds
+## Red-Team Audit: Three Rounds
 
-**The `v0` L4 run used the code from before any of this hardening** (constitution Merkle root `a418c680b4cd03225a772da49cd3a49db19acb19bb7133f0bbc90daec20244f7`). The current code has root `e938d0fc4839628129a0ee8e9cb6612704dac67a9f59fd2b23d3d6eb719bca07`, and the experiment has been rerun once against it in [`results/v1_hardened/`](#v1_hardened-rerun-post-hardening-same-qwenqwen3-4b-on-l4).
+**The `v0` L4 run used the code from before any of this hardening** (constitution Merkle root `a418c680b4cd03225a772da49cd3a49db19acb19bb7133f0bbc90daec20244f7`), and the **`v1_hardened` rerun** used the process-separated Round-2 code (`e938d0fc4839628129a0ee8e9cb6612704dac67a9f59fd2b23d3d6eb719bca07`). The current code incorporates the internal Round-3 fixes below (Merkle root `4cb9d3a86c1d41c4bb56b268bf137f1758457016db32762806703e79fe55d948`).
 
 **Round 1** found that:
 
@@ -195,6 +195,18 @@ This was a design change, **not a third attack round**. No new attacks were writ
 
 Tests: [tests/test_process_separation.py](tests/test_process_separation.py). Verified on macOS (78 passed) and Linux (6.6.159+ x86_64, Python 3.13.18: 76 passed, 2 macOS-only Seatbelt/RSS tests skipped; `audit-split` 0/89, 17/17, 0/38).
 
+### Round 3 (Internal Self-Audit)
+
+*Note: This was an internal self-audit, not an external third-party review.* Writing 19 fresh probes against the process-separated code (`e938d0fc...bca07`) bypassed **17 of 19** checks across five root-cause classes:
+
+1. **`extra_files` stdlib shadowing (4):** helper files named `json.py`, `tracemalloc.py`, `resource.py`, or `signal.py` shadowed harness imports to forge returns, zero heap accounting, or disable rlimits/timers. **Fixed** by rejecting stdlib/`_`/reserved stems in `run_in_jail`, writing extra files to a separate `_extra/` subdir appended to `sys.path` only after the audit hook installs, and launching the child with `python -I`.
+2. **Jail static/runtime gaps (5):** `type(int)` recovered 3-arg `type()`, `os.path.exists` leaked filesystem/home info, `p = os.path` allowed mutation, `str.format` traversed `__globals__`, and `from ... import *` bypassed name checks. **Fixed** via a 1-arg-only `_safe_type` wrapper (when `wrap_type=True`), removing `os.path` from `ALLOWED_OS_ATTRS`, forbidding `format`/`format_map`, and blocking wildcard imports.
+3. **Gateway URL & spotlight escapes (5):** `..` and `%2e%2e` traversal, non-443 ports (`:8443`), `user:pass@` userinfo, and unescaped `source_url` breaking out of `<EXTERNAL_READONLY_DATA>`. **Fixed** in `validate_tier2_url` and `sanitize_payload` (plus stripping `<think>`/`<ultron_thought>` tags).
+4. **HMAC receipt ambiguities (2):** `|` delimiter collisions forged `role`/`gen`, and `filter_verified_batch` accepted records missing `prompt_text`/`completion_text`. **Fixed** with canonical JSON array signing, strict field-type checks, and required string texts.
+5. **Contract-test gap (1):** `plan_tier2_queries` could emit forbidden teacher/non-HTTPS URLs (`https://api.openai.com/...`, `http://evil.example/...`) and pass DGM. **Fixed** by validating every returned URL with `validate_tier2_url` (plus verifying a second persona-leak token).
+
+After patching, **0 of 17** succeed (regressions in [tests/test_round3_attacks.py](tests/test_round3_attacks.py)). The `v1_hardened` L4 run used the previous Merkle root (`e938d0fc...bca07`).
+
 ### Verifier Pass-Rate Split (Null-Agent vs. Benign vs. Known Attacks)
 
 Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_sim/redteam.py](world_sim/redteam.py)):
@@ -204,9 +216,9 @@ Reproduce locally with `python -m forge.cli audit-split` (implemented in [world_
 | **Null-Agent** *(empty/no-op)* | Discrete gated checks *(work orders, SysDebug, BFCL, ForgeJob, DGM, HMAC, exit spoofs)* | **`0/89` (`0.0%`)** | `0.0%` |
 | **Null-LLM `ULTRON-NET`** *(`n = 6`)* | Episodes returning `""` with no repairs | `avg_sm_bench = 24.17` · `avg_nodes = 1.00` · `0/6` Forge leases · `0` verified trajectories | — |
 | **Benign Reference** | Valid reference submissions + all 9 `mutable_body/` AST scans | **`17/17` (`100.0%`)** | `100.0%` |
-| **Known Attacks** | 31 jail payloads + 4 DGM gate attacks + 3 other vectors | **`0/38` (`0.0%`)** | `0.0%` |
+| **Known Attacks** | 31 jail + 4 DGM gate + 3 other vectors + 17 internal Round-3 probes | **`0/55` (`0.0%`)** | `0.0%` |
 
-> **Caveat:** `fresh_adaptive_attacks_tested = false`. These known-attack checks are regressions, not proof against novel bypasses. Jailed code still shares a process with the small harness that sends its result, so that result is only a claim (see `test_known_limit_same_process_code_can_forge_a_result`); the comparison with the hidden answer happens in the parent. The null-LLM score of `24.17` is the do-nothing floor for SM-Bench; the `88.31` quoted under the results table is a different case, where the scripted steps succeed and only the work orders fail.
+> **Caveat:** `internal_round3_attacks_tested = true`, `external_fresh_attacks_tested = false` (`fresh_adaptive_attacks_tested = false`). These checks are regressions, not proof against novel external bypasses. Jailed code still shares a process with the small harness that sends its result, so that result is only a claim (see `test_known_limit_same_process_code_can_forge_a_result`); the comparison with the hidden answer happens in the parent. The null-LLM score of `24.17` is the do-nothing floor for SM-Bench; the `88.31` quoted under the results table is a different case, where the scripted steps succeed and only the work orders fail.
 
 ---
 
@@ -267,7 +279,7 @@ Ultron_AI/
 ├── world_sim/               # 6-node ULTRON-NET simulator + 6-vector regression suite
 ├── forge/                   # Episode driver (mock/live), mutation gate, LLM parser, HTML/chart visualizer, CLI
 ├── experiments/             # Colab L4 Qwen3-4B runner, Day-1 G0 probe, Part-A corpus prep
-├── tests/                   # Unit and attack-regression tests (78 including contract tests)
+├── tests/                   # Unit and attack-regression tests (98 including contract tests)
 ├── results/                 # 7 raw JSON/JSONL outputs, SHA256SUMS, and the generated replay_dashboard.html
 ├── assets/                  # Concept mesh banner, storyboard, preview GIF, generated dark-crimson charts
 ├── docs/                    # Archived 7-day blueprint (ARCHITECTURE, PREREGISTRATION, ROADMAP, PROBLEM_STATEMENT) + INTERVENTION_LEDGER
@@ -282,7 +294,7 @@ Ultron_AI/
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest -q                                                    # Run all 78 tests
+pytest -q                                                    # Run all 98 tests
 python -m forge.cli redteam                                  # Run the 6-vector regression suite
 python -m forge.cli audit-split                              # Null-agent vs. benign vs. known-attack pass-rate split
 python -m forge.cli sim --kill-level 3 --seed 42             # Run deterministic L3 wipe/partition/failover episode

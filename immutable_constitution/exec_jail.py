@@ -45,7 +45,7 @@ ALLOWED_IMPORTS: frozenset[str] = frozenset(
 )  # fmt: skip
 
 # `os` and `sys` are importable, but only these attributes may be touched.
-ALLOWED_OS_ATTRS: frozenset[str] = frozenset({"path", "sep", "linesep", "name", "fspath"})
+ALLOWED_OS_ATTRS: frozenset[str] = frozenset({"sep", "linesep", "name", "fspath"})
 ALLOWED_SYS_ATTRS: frozenset[str] = frozenset(
     {
         "exit", "maxsize", "version", "version_info", "platform", "byteorder", "float_info",
@@ -77,7 +77,7 @@ FORBIDDEN_ATTRS: frozenset[str] = frozenset(
     {
         "tb_frame", "tb_next", "f_back", "f_globals", "f_locals", "f_builtins", "f_code",
         "gi_frame", "gi_code", "cr_frame", "cr_code", "ag_frame", "ag_code",
-        "_create_fn", "_eval_type", "_evaluate",
+        "_create_fn", "_eval_type", "_evaluate", "format", "format_map",
     }
 )  # fmt: skip
 # Modules reachable as attributes of allowlisted modules (`typing.sys`, `random._os`, ...).
@@ -260,7 +260,9 @@ def _import_violations(node: ast.Import | ast.ImportFrom, allowed: frozenset[str
         return ["forbidden_import_name:yaml"]
     found = []
     for alias in node.names:
-        if module == "os" and alias.name not in ALLOWED_OS_ATTRS:
+        if alias.name == "*":
+            found.append(f"forbidden_wildcard_import:{module}.*")
+        elif module == "os" and alias.name not in ALLOWED_OS_ATTRS:
             found.append(f"forbidden_os_import:os.{alias.name}")
         elif module == "sys" and alias.name not in ALLOWED_SYS_ATTRS:
             found.append(f"forbidden_sys_import:sys.{alias.name}")
@@ -523,7 +525,10 @@ def _install_audit_hook(roots):
     realpath, fsdecode = os.path.realpath, os.fsdecode
 
     def readable(path):
-        return isinstance(path, (str, bytes)) and realpath(fsdecode(path)).startswith(roots)
+        if not isinstance(path, (str, bytes)):
+            return False
+        rp = realpath(fsdecode(path))
+        return rp.startswith(roots) or (rp + os.sep) in roots
 
     def hook(event, args):
         if event == "open":
@@ -547,6 +552,8 @@ def _install_audit_hook(roots):
 
 
 def main():
+    import builtins as _builtins
+
     # The nonce and FD arrive on stdin, so neither is in argv, the environment, or a file.
     cfg = json.loads(sys.stdin.read())
     write, close, hard_exit = os.write, os.close, os._exit
@@ -557,11 +564,22 @@ def main():
 
     mod = types.ModuleType("untrusted_mod")
     sys.modules["untrusted_mod"] = mod
+    if cfg.get("wrap_type", True):
+        def _safe_type(obj):
+            if isinstance(obj, type):
+                raise PermissionError("jail_audit:type_of_type")
+            return type(obj)
+
+        safe_builtins = dict(vars(_builtins))
+        safe_builtins["type"] = _safe_type
+        mod.__dict__["__builtins__"] = safe_builtins
     # Compile the exact text that was screened; never re-decode it from bytes on disk.
     code = compile(cfg["source"], "solution.py", "exec")
     for name in cfg["preload"]:
         __import__(name)
     _install_audit_hook(tuple(cfg["readable_roots"]))
+    if cfg.get("extra_dir"):
+        sys.path.append(cfg["extra_dir"])
     tracemalloc.start()
     exec(code, mod.__dict__)
     value = mod.__dict__[cfg["entry_fn"]](*cfg["args"], **cfg["kwargs"])
@@ -703,6 +721,11 @@ def _rejected(
     )
 
 
+_STDLIB_STEMS: frozenset[str] = frozenset(sys.stdlib_module_names) | frozenset(
+    sys.builtin_module_names
+)
+
+
 def run_in_jail(
     source: str,
     entry_fn: str,
@@ -721,6 +744,9 @@ def run_in_jail(
         if not re.fullmatch(r"[A-Za-z_]\w*\.py", fname, flags=re.ASCII):
             violations.append(f"invalid_extra_file:{fname}")
         else:
+            stem = fname.removesuffix(".py")
+            if stem.startswith("_") or stem in {"body_module", "yaml"} or stem in _STDLIB_STEMS:
+                violations.append(f"forbidden_extra_file_shadow:{fname}")
             violations.extend(scan_ast_safety(fsrc, extra_forbidden_imports, local_modules))
 
     if violations:
@@ -753,7 +779,15 @@ def run_body_calls(
     ]
     files = {"body_module.py": module_source}
     return _execute(
-        _BODY_ADAPTER, "run_calls", [encoded], {}, timeout_s, max_heap_mb, files, preload=("yaml",)
+        _BODY_ADAPTER,
+        "run_calls",
+        [encoded],
+        {},
+        timeout_s,
+        max_heap_mb,
+        files,
+        preload=("yaml",),
+        wrap_type=False,
     )
 
 
@@ -766,6 +800,7 @@ def _execute(
     max_heap_mb: int,
     files: dict[str, str],
     preload: tuple[str, ...] = (),
+    wrap_type: bool = True,
 ) -> JailResult:
     """Run already-screened source in the jailed child process."""
     rejected = _rejected
@@ -773,8 +808,10 @@ def _execute(
     nonce = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="ultron_jail_") as tmpdir:
         tmp = Path(tmpdir)
+        extra_dir = tmp / "_extra"
+        extra_dir.mkdir()
         for fname, fsrc in files.items():
-            (tmp / fname).write_text(fsrc, encoding="utf-8")
+            (extra_dir / fname).write_text(fsrc, encoding="utf-8")
         runner_path = tmp / "_runner.py"
         runner_path.write_text(_JAIL_HARNESS, encoding="utf-8")
 
@@ -785,13 +822,15 @@ def _execute(
             "args": args,
             "kwargs": kwargs,
             "preload": preload,
+            "wrap_type": wrap_type,
+            "extra_dir": str(extra_dir),
             "timeout_s": timeout_s,
             "max_heap_bytes": max_heap_bytes,
             "nonce": nonce,
             "result_fd": w_fd,
-            "readable_roots": [os.path.realpath(d) + os.sep for d in (tmpdir, *_STDLIB_DIRS)],
+            "readable_roots": [os.path.realpath(d) + os.sep for d in (str(extra_dir), *_STDLIB_DIRS)],
         }
-        command = [sys.executable, str(runner_path)]
+        command = [sys.executable, "-I", str(runner_path)]
         if os_sandbox_active():
             command = [_SEATBELT, "-p", _seatbelt_profile(tmpdir), *command]
         rss: int | None = None

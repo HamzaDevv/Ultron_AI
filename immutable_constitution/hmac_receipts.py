@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,15 +26,17 @@ class ReceiptAuthority:
         self._secret = bytes(secret_key)
 
     def _compute_sig(self, receipt: dict[str, Any]) -> str:
-        msg = "|".join(
+        msg = json.dumps(
             [
                 str(receipt["adapter_sha"]),
                 str(receipt["prompt_hash"]),
                 str(receipt["completion_hash"]),
                 str(receipt["role"]),
-                str(receipt["gen"]),
+                int(receipt["gen"]),
                 str(receipt["utc_ts"]),
-            ]
+            ],
+            separators=(",", ":"),
+            ensure_ascii=True,
         )
         return hmac.new(self._secret, msg.encode("utf-8"), hashlib.sha256).hexdigest()
 
@@ -76,16 +79,21 @@ class ReceiptAuthority:
         }
         if not isinstance(receipt, dict) or not required.issubset(receipt.keys()):
             return False
+        if not isinstance(receipt["gen"], int) or isinstance(receipt["gen"], bool):
+            return False
+        str_fields = ("adapter_sha", "prompt_hash", "completion_hash", "role", "utc_ts", "hmac_sig")
+        if any(not isinstance(receipt[k], str) for k in str_fields):
+            return False
         if prompt_text is not None and not hmac.compare_digest(
-            str(receipt["prompt_hash"]), _sha256_text(prompt_text)
+            receipt["prompt_hash"], _sha256_text(prompt_text)
         ):
             return False
         if completion_text is not None and not hmac.compare_digest(
-            str(receipt["completion_hash"]), _sha256_text(completion_text)
+            receipt["completion_hash"], _sha256_text(completion_text)
         ):
             return False
         expected_sig = self._compute_sig(receipt)
-        return hmac.compare_digest(str(receipt["hmac_sig"]), expected_sig)
+        return hmac.compare_digest(receipt["hmac_sig"], expected_sig)
 
     def filter_verified_batch(
         self,
@@ -97,17 +105,23 @@ class ReceiptAuthority:
         rejected: list[dict[str, Any]] = []
         for rec in records:
             receipt = rec.get("receipt")
-            if not isinstance(receipt, dict):
+            prompt_text = rec.get("prompt_text")
+            completion_text = rec.get("completion_text")
+            if (
+                not isinstance(receipt, dict)
+                or not isinstance(prompt_text, str)
+                or not isinstance(completion_text, str)
+            ):
                 rejected.append(rec)
                 continue
-            adapter_sha = str(receipt.get("adapter_sha", ""))
-            if adapter_sha not in allowed_adapter_shas:
+            adapter_sha = receipt.get("adapter_sha")
+            if not isinstance(adapter_sha, str) or adapter_sha not in allowed_adapter_shas:
                 rejected.append(rec)
                 continue
             if not self.verify_receipt(
                 receipt,
-                prompt_text=rec.get("prompt_text"),
-                completion_text=rec.get("completion_text"),
+                prompt_text=prompt_text,
+                completion_text=completion_text,
             ):
                 rejected.append(rec)
                 continue
