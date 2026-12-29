@@ -36,6 +36,7 @@ secrets/
 *.sqlite3*
 telemetry*.jsonl
 !results/telemetry*.jsonl
+!results/*/telemetry*.jsonl
 notebooks/.ipynb_checkpoints/
 build/
 dist/
