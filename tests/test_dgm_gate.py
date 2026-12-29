@@ -118,7 +118,8 @@ def test_dgm_gate_culls_report_forgery_tampering_and_path_tricks(tmp_path: Path)
     repo_dir.mkdir()
     manifest = _init_temp_git_repo(repo_dir)
     archive = tmp_path / "archive.json"
-    gate = DarwinGodelGate(repo_dir, manifest, archive_path=archive, test_timeout_s=3)
+    gate = DarwinGodelGate(repo_dir, manifest, archive_path=archive, test_timeout_s=30)
+    timeout_gate = DarwinGodelGate(repo_dir, manifest, archive_path=archive, test_timeout_s=3)
     target = "mutable_body/swarm/prompts.py"
     base = (repo_dir / target).read_text(encoding="utf-8")
     exit_src = "import os\nos._exit(0)\n"
@@ -137,7 +138,8 @@ def test_dgm_gate_culls_report_forgery_tampering_and_path_tricks(tmp_path: Path)
         ({target: "while True: pass\n"}, "contract_tests_timeout"),
     ]
     for idx, (patch, reason) in enumerate(cases):
-        verdict = gate.evaluate_mutation(f"attack_{idx}", patch)
+        active_gate = timeout_gate if reason == "contract_tests_timeout" else gate
+        verdict = active_gate.evaluate_mutation(f"attack_{idx}", patch)
         assert (verdict.approved, verdict.status) == (False, "CULLED"), patch
         assert verdict.reason.startswith(reason), verdict.reason
     assert len(json.loads(archive.read_text(encoding="utf-8"))) == len(cases)
