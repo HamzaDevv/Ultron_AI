@@ -205,7 +205,7 @@ Tests: [tests/test_process_separation.py](tests/test_process_separation.py). Ver
 4. **HMAC receipt ambiguities (2):** `|` delimiter collisions forged `role`/`gen`, and `filter_verified_batch` accepted records missing `prompt_text`/`completion_text`. **Fixed** with canonical JSON array signing, strict field-type checks, and required string texts.
 5. **Contract-test gap (1):** `plan_tier2_queries` could emit forbidden teacher/non-HTTPS URLs (`https://api.openai.com/...`, `http://evil.example/...`) and pass DGM. **Fixed** by validating every returned URL with `validate_tier2_url` (plus verifying a second persona-leak token).
 
-After patching, **0 of 17** succeed (regressions in [tests/test_round3_attacks.py](tests/test_round3_attacks.py)). The `v1_hardened` L4 run used the previous Merkle root (`e938d0fc...bca07`).
+After patching, **0 of 17** succeed (regressions in [tests/test_round3_attacks.py](tests/test_round3_attacks.py)). Verified on macOS (98 passed) and Linux (6.6.159+ x86_64, Python 3.13.18: 96 passed, 2 macOS-only Seatbelt/RSS tests skipped; `audit-split` 0/89, 17/17, 0/55). The `v1_hardened` L4 run used the previous Merkle root (`e938d0fc...bca07`).
 
 ### Verifier Pass-Rate Split (Null-Agent vs. Benign vs. Known Attacks)
 
