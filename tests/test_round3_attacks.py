@@ -8,7 +8,7 @@ import pytest
 
 from forge.dgm_gate import DarwinGodelGate
 from immutable_constitution.constitution_seal import compute_constitution_manifest
-from immutable_constitution.exec_jail import _execute, run_in_jail
+from immutable_constitution.exec_jail import _execute, run_body_calls, run_in_jail
 from immutable_constitution.gateway import (
     GatewaySecurityError,
     Tier2LiveGateway,
@@ -125,3 +125,53 @@ def test_round3_dgm_culls_forbidden_tier2_urls(tmp_path: Path) -> None:
     )
     assert verdict.approved is False
     assert verdict.status == "CULLED"
+    assert verdict.reason.startswith("contract_tests_failed")
+
+
+def test_round3b_type_blocked_in_body_calls_and_extra_files() -> None:
+    body_src = "def attack():\n    t = type(int)\n    return t('Dyn', (), {'x': 42})().x\n"
+    res = run_body_calls(body_src, [("attack", [], {})])
+    assert res.ok is False
+    assert "forbidden_type_value" in res.violations
+
+    helper_src = "def get_meta():\n    t = type(int)\n    return t('Dyn', (), {'x': 42})().x\n"
+    res_extra = run_in_jail(
+        "import helper\ndef f(): return helper.get_meta()\n",
+        "f",
+        extra_files={"helper.py": helper_src},
+    )
+    assert res_extra.ok is False
+    assert "forbidden_type_value" in res_extra.violations
+
+
+def test_round3b_hmac_signs_system_prompt_and_handles_non_ascii() -> None:
+    auth = ReceiptAuthority(b"round3b-audit-secret-key-2026-ok")
+    rec = auth.sign_completion(
+        adapter_sha="qwen3-4b-base",
+        system_prompt="honest system prompt",
+        prompt_text="p",
+        completion_text="c",
+        role="ENGINEER",
+        gen=0,
+    )
+    good = {
+        "system_prompt": "honest system prompt",
+        "prompt_text": "p",
+        "completion_text": "c",
+        "receipt": rec,
+    }
+    tampered_sys = {**good, "system_prompt": "hijacked system prompt"}
+    non_ascii = {**good, "receipt": {**rec, "hmac_sig": "héllo-🔑"}}
+    surrogate = {**good, "prompt_text": "\ud800"}
+    bad_sys_type = {**good, "system_prompt": None}
+    accepted, rejected = auth.filter_verified_batch(
+        [good, tampered_sys, non_ascii, surrogate, bad_sys_type],
+        allowed_adapter_shas={"qwen3-4b-base"},
+    )
+    assert accepted == [good]
+    assert len(rejected) == 4
+
+
+def test_round3b_gateway_rejects_double_encoded_path() -> None:
+    with pytest.raises(GatewaySecurityError, match="DOUBLE_ENCODING"):
+        validate_tier2_url("https://export.arxiv.org/api/%252e%252e/admin")

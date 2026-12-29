@@ -104,6 +104,7 @@ def _record_verified(
     if receipt_authority is not None:
         rec["receipt"] = receipt_authority.sign_completion(
             adapter_sha=adapter_sha,
+            system_prompt=system_prompt,
             prompt_text=user_prompt,
             completion_text=completion,
             role=role,

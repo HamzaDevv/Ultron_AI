@@ -208,9 +208,15 @@ def _class_building_violations(tree: ast.AST) -> list[str]:
     decorators: set[int] = set()
     found: list[str] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and len(node.args) == 1 and not node.keywords:
-            if not isinstance(node.args[0], ast.Starred):
-                one_arg_type.add(id(node.func))
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "__name__"
+            and isinstance(node.value, ast.Call)
+            and len(node.value.args) == 1
+            and not node.value.keywords
+            and not isinstance(node.value.args[0], ast.Starred)
+        ):
+            one_arg_type.add(id(node.value.func))
         if isinstance(node, ast.ClassDef):
             for dec in node.decorator_list:
                 decorators.add(id(dec.func if isinstance(dec, ast.Call) else dec))

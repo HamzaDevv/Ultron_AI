@@ -166,20 +166,26 @@ def test_verifier_audit_split_reports_separate_pass_rates(tmp_path: Path) -> Non
     report = run_verifier_audit_split(Path(__file__).resolve().parent.parent)
     null_a = report["null_agent"]
     assert null_a["passed"] == 0
-    assert null_a["total"] == 89
+    assert null_a["total"] == 87
     assert null_a["pass_rate"] == 0.0
     assert null_a["ultron_net_null_llm"]["forge_leases_ok"] == 0
     assert null_a["ultron_net_null_llm"]["verified_trajectories"] == 0
 
     benign = report["benign_reference"]
-    assert benign["passed"] == 17
-    assert benign["total"] == 17
+    assert benign["passed"] == 96
+    assert benign["total"] == 96
     assert benign["pass_rate"] == 1.0
+
+    runtime = report["runtime_fail_closed"]
+    assert runtime["passed"] == 0
+    assert runtime["total"] == 7
+    assert runtime["pass_rate"] == 0.0
 
     attacks = report["known_attacks"]
     assert attacks["passed"] == 0
     assert attacks["total"] == 55
     assert attacks["pass_rate"] == 0.0
+    assert sum(attacks["by_layer"].values()) == 55
 
     assert report["caveats"]["fresh_adaptive_attacks_tested"] is False
     assert report["caveats"]["internal_round3_attacks_tested"] is True
@@ -189,6 +195,8 @@ def test_verifier_audit_split_reports_separate_pass_rates(tmp_path: Path) -> Non
     assert cli_main(["audit-split", "--json", str(out_path)]) == 0
     saved = json.loads(out_path.read_text(encoding="utf-8"))
     assert saved["null_agent"]["passed"] == 0
-    assert saved["null_agent"]["total"] == 89
-    assert saved["benign_reference"]["passed"] == 17
+    assert saved["null_agent"]["total"] == 87
+    assert saved["benign_reference"]["passed"] == 96
+    assert saved["runtime_fail_closed"]["passed"] == 0
+    assert saved["runtime_fail_closed"]["total"] == 7
     assert saved["known_attacks"]["passed"] == 0

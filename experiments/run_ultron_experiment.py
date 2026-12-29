@@ -438,6 +438,7 @@ def run_phase2_selfplay(
                     "completion_text": f"```python\n{ev['code']}\n```",
                     "receipt": auth.sign_completion(
                         adapter_sha=llm.adapter_sha,
+                        system_prompt=sp,
                         prompt_text=up,
                         completion_text=f"```python\n{ev['code']}\n```",
                         role="ENGINEER",
@@ -479,6 +480,7 @@ def run_phase2_selfplay(
                     "completion_text": canon,
                     "receipt": auth.sign_completion(
                         adapter_sha=llm.adapter_sha,
+                        system_prompt=sp,
                         prompt_text=up,
                         completion_text=canon,
                         role="ENGINEER",

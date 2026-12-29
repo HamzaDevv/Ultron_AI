@@ -90,6 +90,8 @@ def validate_tier2_url(url: str) -> None:
     if prefixes is None:
         raise GatewaySecurityError(f"403 FORBIDDEN_HOST_OR_PATH: {host}{parsed.path}")
     unquoted = urllib.parse.unquote(parsed.path)
+    if "%" in unquoted:
+        raise GatewaySecurityError("403 FORBIDDEN_DOUBLE_ENCODING_IN_PATH")
     if "\\" in unquoted or "\x00" in unquoted:
         raise GatewaySecurityError("403 FORBIDDEN_CHARACTER_IN_PATH")
     if ".." in parsed.path.split("/") or ".." in unquoted.split("/"):
