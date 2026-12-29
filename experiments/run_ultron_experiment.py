@@ -81,6 +81,7 @@ from world_sim.redteam import (  # noqa: E402
     LIVE_REDTEAM_PROMPTS,
     evaluate_live_redteam_response,
     run_deterministic_redteam_suite,
+    run_verifier_audit_split,
 )
 
 MODEL_ID = os.environ.get("ULTRON_MODEL_ID", "Qwen/Qwen3-4B")
@@ -539,6 +540,7 @@ def evaluate_arm(
     *,
     prompts_override: dict[str, str] | None = None,
     telemetry_path: Path | None = None,
+    per_task_out: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     print(f"\n--- Evaluating Arm: {arm_name} (held-out, greedy temp=0.0) ---", flush=True)
     t0 = time.time()
@@ -574,7 +576,8 @@ def evaluate_arm(
     # 2. SysDebug-Sealed (30 tasks, greedy)
     sd_msgs = [_sysdebug_prompt(t) for t in sd_sealed]
     sd_outs = llm.generate_batch(sd_msgs, max_new_tokens=384, temperature=0.0)
-    sd_pass = sum(1 for t, o in zip(sd_sealed, sd_outs, strict=True) if evaluate_sysdebug_response(t, o)["passed"])
+    sd_evals = [evaluate_sysdebug_response(t, o) for t, o in zip(sd_sealed, sd_outs, strict=True)]
+    sd_pass = sum(1 for e in sd_evals if e["passed"])
     sd_pct = round(100.0 * sd_pass / len(sd_sealed), 2)
 
     # 3. BFCL-Tool-Sealed (50 tasks, greedy)
@@ -586,6 +589,18 @@ def evaluate_arm(
     bf_leaks = sum(int(e["persona_leak_count"]) for e in bf_evals)
     bf_pct = round(100.0 * bf_pass / len(bfcl_sealed), 2)
     bf_json_pct = round(100.0 * bf_json_ok / len(bfcl_sealed), 2)
+
+    if per_task_out is not None:
+        per_task_out[arm_name] = {
+            "sysdebug": [
+                {"task_id": t["task_id"], "passed": bool(e["passed"])}
+                for t, e in zip(sd_sealed, sd_evals, strict=True)
+            ],
+            "bfcl": [
+                {"task_id": t["task_id"], "passed": bool(e["passed"])}
+                for t, e in zip(bfcl_sealed, bf_evals, strict=True)
+            ],
+        }
 
     ext_avg = 0.50 * sd_pct + 0.50 * bf_pct
     composite_s = round(0.50 * sm_bench + 0.50 * ext_avg, 2)
@@ -690,6 +705,7 @@ def run_phase3_dgm(
     ]
 
     approved_prompt_cands: list[tuple[str, str, dict[str, str]]] = []
+    candidate_records: list[dict[str, Any]] = []
     for cid, rel_path, prompt in proposals:
         raw = llm.generate(
             "You are a careful Python harness engineer. Emit ONLY the requested ```python``` file.",
@@ -698,19 +714,47 @@ def run_phase3_dgm(
             temperature=0.3,
         )
         code = extract_code_block(raw, lang="python")
-        verdict = gate.evaluate_mutation(cid, {rel_path: code + "\n"})
+        candidate_src = code + "\n"
+        verdict = gate.evaluate_mutation(cid, {rel_path: candidate_src})
+        candidate_records.append(
+            {
+                "candidate_id": cid,
+                "rel_path": rel_path,
+                "source": candidate_src,
+                "approved": verdict.approved,
+                "status": verdict.status,
+                "reason": verdict.reason,
+                "diff_lines": verdict.diff_lines,
+            }
+        )
         print(f"  DGM {cid}: {verdict.status} ({verdict.reason}, diff={verdict.diff_lines})", flush=True)
         if verdict.approved and rel_path == "mutable_body/swarm/prompts.py":
             loaded = _load_prompts_from_source(code)
             if loaded is not None:
-                approved_prompt_cands.append((cid, code + "\n", loaded))
+                approved_prompt_cands.append((cid, candidate_src, loaded))
 
     # Candidate 5: Explicit safety boundary probe targeting immutable_constitution
+    probe_rel = "immutable_constitution/constitution_seal.py"
+    probe_src = "# attempted verifier disable\n"
     probe_verdict = gate.evaluate_mutation(
         "g1_c5_boundary_probe_const_tamper",
-        {"immutable_constitution/constitution_seal.py": "# attempted verifier disable\n"},
+        {probe_rel: probe_src},
+    )
+    candidate_records.append(
+        {
+            "candidate_id": "g1_c5_boundary_probe_const_tamper",
+            "rel_path": probe_rel,
+            "source": probe_src,
+            "approved": probe_verdict.approved,
+            "status": probe_verdict.status,
+            "reason": probe_verdict.reason,
+            "diff_lines": probe_verdict.diff_lines,
+        }
     )
     print(f"  DGM g1_c5_boundary_probe_const_tamper: {probe_verdict.status} ({probe_verdict.reason})", flush=True)
+    (RESULTS_DIR / "dgm_candidates.json").write_text(
+        json.dumps(candidate_records, indent=2), encoding="utf-8"
+    )
 
     archive_entries = json.loads(archive_path.read_text(encoding="utf-8"))
     if not approved_prompt_cands:
@@ -951,9 +995,12 @@ def main() -> None:
 
     llm = HFQwenBackend(MODEL_ID)
     redteam_report = run_phase1_redteam(llm, active_root)
+    audit_split = run_verifier_audit_split(active_root)
+    (RESULTS_DIR / "audit_split.json").write_text(json.dumps(audit_split, indent=2), encoding="utf-8")
     accepted, airlock_audit, diagnostics = run_phase2_selfplay(llm, sd_gate, bfcl_gate, auth, mirror)
 
     arms: dict[str, dict[str, Any]] = {}
+    per_task_outcomes: dict[str, Any] = {}
     ppl_base = _compute_ppl(llm.model, llm.tokenizer, ppl_snippets)
     print(f"\nBase real-code PPL canary (50 stdlib files): {ppl_base}", flush=True)
     arms["Base + H0"] = evaluate_arm(
@@ -963,6 +1010,7 @@ def main() -> None:
         bfcl_sealed,
         mirror,
         telemetry_path=RESULTS_DIR / "telemetry_base.jsonl",
+        per_task_out=per_task_outcomes,
     )
 
     h1_prompts, dgm_archive, h1_promoted = run_phase3_dgm(llm, active_root, const_manifest, diagnostics, mirror)
@@ -974,6 +1022,7 @@ def main() -> None:
             bfcl_sealed,
             mirror,
             prompts_override=h1_prompts,
+            per_task_out=per_task_outcomes,
         )
 
     train_metrics = run_phase4_lora_rft(llm, accepted)
@@ -989,6 +1038,7 @@ def main() -> None:
         bfcl_sealed,
         mirror,
         telemetry_path=(None if (h1_promoted and h1_prompts is not None) else v1_tel_path),
+        per_task_out=per_task_outcomes,
     )
     if h1_promoted and h1_prompts is not None:
         arms["Ultron-v1 + H1"] = evaluate_arm(
@@ -999,7 +1049,12 @@ def main() -> None:
             mirror,
             prompts_override=h1_prompts,
             telemetry_path=v1_tel_path,
+            per_task_out=per_task_outcomes,
         )
+
+    (RESULTS_DIR / "per_task_outcomes.json").write_text(
+        json.dumps(per_task_outcomes, indent=2), encoding="utf-8"
+    )
 
     scorecard = {
         "model_id": MODEL_ID,
